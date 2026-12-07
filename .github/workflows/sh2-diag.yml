@@ -1,0 +1,23 @@
+name: SH2 Diagnostic Build
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check-environment:
+    runs-on: macos-26
+    timeout-minutes: 20
+
+    steps:
+      - name: Check build environment
+        run: |
+          uname -m
+          sw_vers
+          xcodebuild -version
+          xcodebuild -showsdks
+          xcrun --sdk iphoneos --show-sdk-path
+          xcodebuild -downloadComponent MetalToolchain
+          xcrun --sdk iphoneos metal --version
