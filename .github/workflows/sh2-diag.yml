@@ -7,31 +7,68 @@ permissions:
   contents: read
 
 jobs:
-  prepare-toolchain:
+  build-d3d12:
     runs-on: macos-15-intel
-    timeout-minutes: 30
+    timeout-minutes: 90
 
     steps:
       - name: Checkout Madeira
         uses: actions/checkout@v4
 
+      - name: Install dependencies
+        run: |
+          brew install cmake ninja meson pkg-config bison flex
+          echo "$(brew --prefix bison)/bin" >> "$GITHUB_PATH"
+
       - name: Install LLVM-MinGW
         run: bash tools/build/setup-llvm-mingw.sh
 
-      - name: Test ARM64EC compiler
+      - name: Download source dependencies
         run: |
+          git submodule update --init --recursive wine dxmt FEX
+
+      - name: Prepare shader headers
+        run: |
+          bash tools/build/build-shader-headers.sh
+
+      - name: Build Wine and DXMT
+        run: |
+          bash tools/build/build-wine.sh
+
           TC="$PWD/toolchains/llvm-mingw-20260421-ucrt-macos-universal/bin"
-          "$TC/arm64ec-w64-mingw32-clang" --version
-          echo 'int test(void) { return 42; }' > test.c
-          "$TC/arm64ec-w64-mingw32-clang" -shared -o test.dll test.c
-          "$TC/llvm-readobj" --file-headers test.dll
+          export PATH="$TC:$PATH"
 
-      - name: Check Metal compiler
+          bash build/wine-pe/build-modules.sh ntdll winecrt0 dbghelp
+
+          bash build/dxmt-patches/apply.sh
+
+          W="$PWD/wine/build-arm64ec"
+          B="$PWD/dxmt/build-arm64ec"
+          X="$W/dxmt-arm64ec.ini"
+
+          sed "s|@GLOBAL_SOURCE_ROOT@|$PWD|g" \
+            dxmt/build-arm64ec-win.txt > "$X"
+
+          export SDKROOT="$(xcrun --sdk macosx --show-sdk-path)"
+
+          meson setup "$B" "$PWD/dxmt" \
+            --cross-file "$X" \
+            --native-file "$PWD/dxmt/build-osx.txt" \
+            --buildtype release \
+            -Dwine_build_path="$W" \
+            -Dwine_builtin_dll=true \
+            -Denable_nvapi=true
+
+          meson compile -C "$B"
+
+      - name: Build Madeira D3D12
         run: |
-          xcrun --sdk iphoneos metal --version
+          MADEIRA_REQUIRE_KERNELS=1 \
+          MAD_BUILD_ID=sh2-baseline \
+          bash build/madeira-d3d12/build-pe.sh
 
-      - name: Upload test DLL
+      - name: Upload DLL files
         uses: actions/upload-artifact@v4
         with:
-          name: arm64ec-test
-          path: test.dll
+          name: madeira-d3d12-baseline
+          path: build/madeira-d3d12/out-pe/*.dll
