@@ -38,7 +38,8 @@ jobs:
           TC="$PWD/toolchains/llvm-mingw-20260421-ucrt-macos-universal/bin"
           export PATH="$TC:$PATH"
 
-          bash build/wine-pe/build-modules.sh ntdll winecrt0 dbghelp
+          bash build/wine-pe/build-ntdll.sh
+          bash build/wine-pe/build-modules.sh winecrt0 dbghelp
 
           bash build/dxmt-patches/apply.sh
 
