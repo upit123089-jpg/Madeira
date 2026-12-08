@@ -109,10 +109,15 @@ jobs:
             dxmt/build-arm64ec-win.txt > "$X"
 
           export SDKROOT="$(xcrun --sdk macosx --show-sdk-path)"
-
+          cat > "$PWD/native-intel.ini" <<'EOF'
+          [binaries]
+          c = '/usr/bin/clang'
+          cpp = '/usr/bin/clang++'
+          EOF
           meson setup "$B" "$PWD/dxmt" \
             --cross-file "$X" \
             --native-file "$PWD/dxmt/build-osx.txt" \
+            --native-file "$PWD/native-intel.ini" \
             --buildtype release \
             -Dwine_build_path="$W" \
             -Dwine_builtin_dll=true \
