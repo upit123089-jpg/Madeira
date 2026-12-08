@@ -19,5 +19,5 @@ jobs:
           xcodebuild -version
           xcodebuild -showsdks
           xcrun --sdk iphoneos --show-sdk-path
-          xcodebuild -downloadComponent MetalToolchain
+          xcrun --sdk iphoneos --find metal
           xcrun --sdk iphoneos metal --version
