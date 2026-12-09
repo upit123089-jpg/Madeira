@@ -36,6 +36,8 @@ def sdk_key():
 
 
 def input_key(name, sdk):
+    if name == 'vulkan-pe':
+        sdk = os.environ.get('MADEIRA_VULKAN_BUILD_KEY', sdk)
     spec = CONTRACT[name]
     paths = git('ls-files', '--cached', '--others', '--exclude-standard').splitlines()
     inputs = {p: digest((ROOT / p).read_bytes()) for p in paths
