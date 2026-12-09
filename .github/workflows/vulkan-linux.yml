@@ -89,3 +89,24 @@ jobs:
             toolchains/dxvk-build/*.log
             toolchains/vkd3d-proton-build/*.log
           if-no-files-found: ignore
+      - name: Create Vulkan runtime cache
+        env:
+          MADEIRA_RUNTIME_SDK: linux
+          MADEIRA_VULKAN_BUILD_KEY: linux-llvm-mingw-20260421
+        run: |
+          python3 - <<'PY'
+          import runpy
+          m = runpy.run_path("tools/build/runtime-components.py")
+          m["snapshot"]("vulkan-pe", "linux")
+          m["stage"]("vulkan-pe", "linux")
+          print("Vulkan runtime cache verified")
+          PY
+
+      - name: Upload Vulkan runtime cache
+        uses: actions/upload-artifact@v4
+        with:
+          name: runtime-vulkan-pe
+          path: .runtime-cache
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7
