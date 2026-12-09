@@ -9,6 +9,10 @@ on:
 
 permissions:
   contents: read
+  actions: read
+
+env:
+  MADEIRA_VULKAN_BUILD_KEY: linux-llvm-mingw-20260421
 
 concurrency:
   group: ipa-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
@@ -16,7 +20,7 @@ concurrency:
 
 # A complete IPA cache is scoped by the checked-out tree and build environment.
 # Native libraries and runtime components have separate source/SDK caches.
-# xcode-27: the ntdll unix side uses iOS 27 SDK fields (rusage_info_v6.ri_page_wait_time_mach).
+# Vulkan PE is recovered from the verified Linux build.
 
 jobs:
   plan:
@@ -195,8 +199,6 @@ jobs:
           git submodule update --init --depth 1 wine
           git submodule update --init --recursive --depth 1 dxmt
           tools/build/setup-llvm-mingw.sh
-          # DXMT's i386 build compiles Metal shaders: it needs the Metal toolchain
-          # and the Xcode 27 atomic fix that build-shader-headers.sh applies.
           xcodebuild -downloadComponent MetalToolchain
           tools/build/build-shader-headers.sh
           build/wine-i386/build.sh
@@ -220,7 +222,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        component: [dock, windows, moltenvk, zink, mesa-d3d12, vulkan-pe, kosmickrisp]
+        component: [dock, windows, moltenvk, zink, mesa-d3d12, kosmickrisp]
     env:
       MADEIRA_PLANNED_SDK: ${{ needs.plan.outputs.sdk }}
       MADEIRA_RUNTIME_SDK: ${{ needs.plan.outputs.sdk }}
@@ -235,7 +237,7 @@ jobs:
         with:
           key: ${{ steps.key.outputs.key }}
           path: .runtime-cache/${{ matrix.component }}
-      - if: contains(fromJSON('["dock","windows","mesa-d3d12","vulkan-pe"]'), matrix.component)
+      - if: contains(fromJSON('["dock","windows","mesa-d3d12"]'), matrix.component)
         uses: actions/cache@v4
         with:
           key: mingw-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('tools/build/setup-llvm-mingw.sh') }}
@@ -247,7 +249,6 @@ jobs:
           path: toolchains
       - name: Build or verify runtime component
         run: python3 tools/build/runtime-components.py build '${{ matrix.component }}'
-      # Each completed component survives a failure in another component or app.
       - uses: actions/upload-artifact@v4
         with:
           name: runtime-${{ matrix.component }}
@@ -294,7 +295,6 @@ jobs:
         with:
           key: plan19-${{ steps.sdk.outputs.key }}-${{ needs.i386.outputs.key }}
           path: app/Madeira/i386-windows
-      # These artifacts belong to this workflow run and the planned SDK.
       - name: Recover LLVM outputs from this run
         if: steps.cache-llvm.outputs.cache-hit != 'true'
         continue-on-error: true
@@ -317,12 +317,10 @@ jobs:
         with:
           name: native-i386-${{ needs.plan.outputs.sdk }}
           path: app/Madeira/i386-windows
-      # Independent caches retain libraries whose own build inputs have not changed.
       - id: pins
         run: |
           echo "wine=$(git rev-parse HEAD:wine)" >> "$GITHUB_OUTPUT"
           echo "dxmt=$(git rev-parse HEAD:dxmt)" >> "$GITHUB_OUTPUT"
-      # Seed the split caches only when every legacy input still matches.
       - uses: actions/cache/restore@v4
         with:
           key: plan19-${{ steps.sdk.outputs.key }}-deps-v2-${{ hashFiles('build/gnutls-ios/**', 'build/ffmpeg/build.sh', 'build/ffmpeg/src/**', 'build/freetype-ios/build.sh', 'tools/build/build-freetype-ios.sh', 'tools/build/setup-llvm-mingw.sh') }}
@@ -395,8 +393,21 @@ jobs:
           pattern: runtime-*
           path: .runtime-cache
           merge-multiple: true
+
+      - name: Download Linux Vulkan runtime cache
+        uses: actions/download-artifact@v4
+        with:
+          name: runtime-vulkan-pe
+          path: .runtime-cache
+          github-token: ${{ github.token }}
+          run-id: 48390223077
+
+      - name: Validate Linux Vulkan runtime cache
+        run: python3 tools/build/runtime-components.py stage vulkan-pe
+
       - name: Build IPA
         run: tools/build-ipa.sh
+
       - uses: actions/cache/save@v4
         with:
           key: ${{ needs.plan.outputs.ipa }}
