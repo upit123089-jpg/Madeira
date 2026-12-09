@@ -9,7 +9,7 @@ permissions:
 jobs:
   vulkan-pe:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 90
 
     steps:
       - uses: actions/checkout@v4
@@ -25,7 +25,8 @@ jobs:
           sudo apt-get install -y \
             meson ninja-build glslang-tools \
             cmake pkg-config curl xz-utils \
-            python3 git
+            python3 git rsync patch \
+            bison flex
 
       - name: Install LLVM-MinGW
         run: |
@@ -37,17 +38,54 @@ jobs:
             -C "$HOME/llvm-mingw" \
             --strip-components=1
           echo "$HOME/llvm-mingw/bin" >> "$GITHUB_PATH"
+          echo "LLVM_MINGW=$HOME/llvm-mingw" >> "$GITHUB_ENV"
 
-      - name: Test ARM64EC compiler
+      - name: Check compiler and tools
         run: |
           arm64ec-w64-mingw32-clang --version
-          echo 'int test(void) { return 42; }' > test.c
-          arm64ec-w64-mingw32-clang \
-            -shared -o test.dll test.c
-          llvm-readobj --file-headers test.dll
+          meson --version
+          ninja --version
+          glslangValidator --version
+          test -x "$LLVM_MINGW/bin/arm64ec-w64-mingw32-widl"
 
-      - name: Upload test DLL
+      - name: Build DXVK
+        run: |
+          bash build/dxvk/build.sh
+
+      - name: Build VKD3D-Proton
+        run: |
+          bash build/vkd3d-proton/build.sh
+
+      - name: Verify DLL architecture
+        run: |
+          cd app/Madeira/vulkan/arm64ec-windows
+          for dll in \
+            dxvk-d3d11.dll \
+            dxvk-d3d10core.dll \
+            dxvk-dxgi.dll \
+            d3d12.dll \
+            d3d12core.dll
+          do
+            test -s "$dll"
+            llvm-readobj --file-headers "$dll" | tee /tmp/pe-header.txt
+            grep -q IMAGE_FILE_MACHINE_ARM64EC /tmp/pe-header.txt
+          done
+          ls -lh *.dll
+
+      - name: Upload Vulkan DLLs
         uses: actions/upload-artifact@v4
         with:
-          name: arm64ec-linux-test
-          path: test.dll
+          name: vulkan-pe-linux
+          path: app/Madeira/vulkan/arm64ec-windows/*.dll
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Upload build logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: vulkan-build-logs
+          path: |
+            toolchains/dxvk-build/*.log
+            toolchains/vkd3d-proton-build/*.log
+          if-no-files-found: ignore
