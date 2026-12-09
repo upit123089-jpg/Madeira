@@ -1,0 +1,39 @@
+name: Check Intel macOS 26
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: macos-26-intel
+    timeout-minutes: 20
+
+    steps:
+      - name: Check system
+        run: |
+          uname -m
+          sw_vers
+          ls /Applications | grep Xcode
+
+      - name: Check Xcode and SDK
+        run: |
+          xcodebuild -version
+          xcodebuild -showsdks
+
+      - name: Check Metal
+        run: |
+          xcrun --sdk iphoneos --find metal
+          xcrun --sdk iphoneos metal --version
+
+      - name: Test ARM64 iOS compilation
+        run: |
+          echo 'int main(void) { return 0; }' > test.c
+          xcrun --sdk iphoneos clang \
+            -arch arm64 \
+            -miphoneos-version-min=17.0 \
+            test.c -o test-ios
+          file test-ios
+          lipo -info test-ios
