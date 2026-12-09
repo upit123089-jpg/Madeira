@@ -1,0 +1,38 @@
+name: Build Vulkan PE on Intel
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  vulkan-pe:
+    runs-on: macos-15-intel
+    timeout-minutes: 90
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check environment
+        run: |
+          uname -sm
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
+
+      - name: Build Vulkan PE
+        run: |
+          python3 tools/build/runtime-components.py build vulkan-pe
+
+      - name: Verify Vulkan PE
+        run: |
+          python3 tools/build/runtime-components.py verify vulkan-pe
+
+      - name: Upload Vulkan PE
+        uses: actions/upload-artifact@v4
+        with:
+          name: vulkan-pe-intel
+          path: .runtime-cache/vulkan-pe
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7
