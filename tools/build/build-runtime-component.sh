@@ -12,7 +12,11 @@ case "${1:-}" in
   vulkan-pe) deps=(meson ninja glslang) ;;
   *) echo "Unknown runtime component: ${1:-}" >&2; exit 2 ;;
 esac
-[ ${#deps[@]} -eq 0 ] || brew install "${deps[@]}"
+if [ ${#deps[@]} -gt 0 ]; then
+    export HOMEBREW_NO_INSTALL_CLEANUP=1
+    export HOMEBREW_NO_AUTO_UPDATE=1
+    brew install --overwrite "${deps[@]}"
+fi
 if brew --prefix bison >/dev/null 2>&1; then
     export PATH="$(brew --prefix bison)/bin:$PATH"
 fi
