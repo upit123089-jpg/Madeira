@@ -14,6 +14,9 @@ done < <(python3 "$R/build/windows-runtime/targets.py" arm64ec list)
 [ ${#modules[@]} -gt 0 ] || { echo 'No ARM64EC Wine modules selected' >&2; exit 1; }
 bash "$R/build/wine-pe/build-modules.sh" "${modules[@]}"
 bash "$R/build/wine-pe/build-ntdll.sh"
+echo "=== Wine conhost diagnostics ==="
+grep -n 'conhost.exe' "$R/wine/build-macos/Makefile" | head -40 || true
+grep -n 'conhost' "$R/wine/build-macos/config.log" | tail -40 || true
 python3 "$R/build/windows-runtime/targets.py" aarch64 install
 # Vulkan Wine DLLs are isolated from the default Metal farm.
 DEST="$R/app/Madeira/vulkan/arm64ec-windows" \
