@@ -384,8 +384,20 @@ exit 86
         self.write('tools/build/runtime-components.py', b'validation-only change')
         self.write('app/Madeira/Library.swift', b'app-only change')
         self.assertEqual(keys, {n: runtime.input_key(n, self.sdk) for n in keys})
-        for name in keys:
-            self.assertNotEqual(keys[name], runtime.input_key(name, 'different-sdk'))
+        with patch.dict(os.environ, MADEIRA_VULKAN_BUILD_KEY='linux-sdk-fixture'):
+            for name in keys:
+                before = runtime.input_key(name, self.sdk)
+                after = runtime.input_key(name, 'different-sdk')
+                if name == 'vulkan-pe':
+                    self.assertEqual(before, after)
+                else:
+                    self.assertNotEqual(before, after)
+
+            before = runtime.input_key('vulkan-pe', self.sdk)
+            with patch.dict(os.environ, MADEIRA_VULKAN_BUILD_KEY='different-linux-sdk'):
+                self.assertNotEqual(
+                    before, runtime.input_key('vulkan-pe', self.sdk)
+                )
 
 
 if __name__ == '__main__':
