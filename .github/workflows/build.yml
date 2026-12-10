@@ -247,6 +247,12 @@ jobs:
         with:
           name: native-llvm-${{ needs.plan.outputs.sdk }}
           path: toolchains
+      - name: Install Mesa build dependencies
+        if: matrix.component == 'mesa-d3d12'
+        run: |
+          brew install bison ninja
+          echo "BISON_DIR=$(brew --prefix bison)/bin" >> "$GITHUB_ENV"
+
       - name: Build or verify runtime component
         run: python3 tools/build/runtime-components.py build '${{ matrix.component }}'
       - uses: actions/upload-artifact@v4
