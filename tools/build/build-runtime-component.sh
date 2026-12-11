@@ -4,6 +4,42 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 export ROOT
 
+export HOMEBREW_NO_INSTALL_CLEANUP=1
+export HOMEBREW_NO_AUTO_UPDATE=1
+export HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK=1
+export HOMEBREW_NO_INSTALL_UPGRADE=1
+
+install_deps() {
+    local missing=()
+    local dep
+
+    for dep in "$@"; do
+        if brew list --versions "$dep" >/dev/null 2>&1; then
+            echo "=== Already installed: $dep ==="
+        else
+            missing+=("$dep")
+        fi
+    done
+
+    if [ ${#missing[@]} -eq 0 ]; then
+        echo "=== All dependencies already installed ==="
+        return 0
+    fi
+
+    echo "=== Installing missing dependencies ==="
+
+    if ! brew install --overwrite "${missing[@]}"; then
+        echo "=== Checking Python link conflicts ==="
+
+        if brew list --versions python@3.15 >/dev/null 2>&1; then
+            brew link --overwrite python@3.15
+        fi
+
+        echo "=== Retrying dependency installation ==="
+        brew install --overwrite "${missing[@]}"
+    fi
+}
+
 case "${1:-}" in
   dock) deps=() ;;
   windows) deps=(cmake ninja meson pkg-config bison flex) ;;
@@ -16,20 +52,25 @@ case "${1:-}" in
 esac
 
 if [ ${#deps[@]} -gt 0 ]; then
-    export HOMEBREW_NO_INSTALL_CLEANUP=1
-    export HOMEBREW_NO_AUTO_UPDATE=1
-
     if [ "${1:-}" = "kosmickrisp" ]; then
-        echo "=== Installing prebuilt LLVM 21 ==="
-        brew install --overwrite --force-bottle llvm@21
-        brew install --overwrite cmake ninja pkg-config spirv-tools
+        echo "=== Checking prebuilt LLVM 21 ==="
+
+        if ! brew list --versions llvm@21 >/dev/null 2>&1; then
+            brew install --overwrite --force-bottle llvm@21
+        fi
+
+        install_deps cmake ninja pkg-config spirv-tools
     else
-        brew install --overwrite "${deps[@]}"
+        install_deps "${deps[@]}"
     fi
 fi
 
-if brew --prefix bison >/dev/null 2>&1; then
+if brew list --versions bison >/dev/null 2>&1; then
     export PATH="$(brew --prefix bison)/bin:$PATH"
+fi
+
+if brew list --versions flex >/dev/null 2>&1; then
+    export PATH="$(brew --prefix flex)/bin:$PATH"
 fi
 
 case "${1:-}" in
