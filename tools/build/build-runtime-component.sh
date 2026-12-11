@@ -9,16 +9,51 @@ export HOMEBREW_NO_AUTO_UPDATE=1
 export HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK=1
 export HOMEBREW_NO_INSTALL_UPGRADE=1
 
+install_meson() {
+    if command -v meson >/dev/null 2>&1; then
+        echo "=== Using existing Meson ==="
+        meson --version
+        return 0
+    fi
+
+    echo "=== Installing Meson without Homebrew ==="
+
+    local venv="${RUNNER_TEMP:-/tmp}/madeira-meson"
+
+    python3 -m venv "$venv"
+    "$venv/bin/python" -m pip install \
+        --disable-pip-version-check meson
+
+    export PATH="$venv/bin:$PATH"
+
+    meson --version
+}
+
 install_deps() {
     local missing=()
     local dep
 
     for dep in "$@"; do
+        if [ "$dep" = "meson" ]; then
+            install_meson
+            continue
+        fi
+
         if brew list --versions "$dep" >/dev/null 2>&1; then
             echo "=== Already installed: $dep ==="
-        else
-            missing+=("$dep")
+            continue
         fi
+
+        case "$dep" in
+            cmake|ninja|pkg-config|glslang)
+                if command -v "$dep" >/dev/null 2>&1; then
+                    echo "=== Using existing $dep ==="
+                    continue
+                fi
+                ;;
+        esac
+
+        missing+=("$dep")
     done
 
     if [ ${#missing[@]} -eq 0 ]; then
@@ -27,6 +62,7 @@ install_deps() {
     fi
 
     echo "=== Installing missing dependencies ==="
+    printf '%s\n' "${missing[@]}"
 
     if ! brew install --overwrite "${missing[@]}"; then
         echo "=== Checking Python link conflicts ==="
@@ -72,6 +108,8 @@ fi
 if brew list --versions flex >/dev/null 2>&1; then
     export PATH="$(brew --prefix flex)/bin:$PATH"
 fi
+
+echo "=== Dependency installation completed ==="
 
 case "${1:-}" in
   dock|windows|mesa-d3d12|vulkan-pe)
