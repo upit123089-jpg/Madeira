@@ -4,37 +4,28 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 export ROOT
 
-export HOMEBREW_NO_INSTALL_CLEANUP=1
-export HOMEBREW_NO_AUTO_UPDATE=1
-
 case "${1:-}" in
   dock) deps=() ;;
   windows) deps=(cmake ninja meson pkg-config bison flex) ;;
   moltenvk) deps=(cmake ninja) ;;
   zink) deps=(bison flex pkg-config) ;;
-  kosmickrisp) deps=(cmake ninja pkg-config spirv-tools) ;;
+  kosmickrisp) deps=(cmake ninja pkg-config llvm@21 spirv-tools) ;;
   mesa-d3d12) deps=(ninja bison) ;;
   vulkan-pe) deps=(meson ninja glslang) ;;
   *) echo "Unknown runtime component: ${1:-}" >&2; exit 2 ;;
 esac
 
 if [ ${#deps[@]} -gt 0 ]; then
-    brew install --overwrite "${deps[@]}"
-fi
+    export HOMEBREW_NO_INSTALL_CLEANUP=1
+    export HOMEBREW_NO_AUTO_UPDATE=1
 
-if [ "${1:-}" = "kosmickrisp" ]; then
-    echo "=== Checking LLVM 21 ==="
-
-    if ! brew list --versions llvm@21 | grep -q .; then
-        brew install --force-bottle --overwrite llvm@21
+    if [ "${1:-}" = "kosmickrisp" ]; then
+        echo "=== Installing prebuilt LLVM 21 ==="
+        brew install --overwrite --force-bottle llvm@21
+        brew install --overwrite cmake ninja pkg-config spirv-tools
+    else
+        brew install --overwrite "${deps[@]}"
     fi
-
-    LLVM_PREFIX="$(brew --prefix llvm@21)"
-    export PATH="$LLVM_PREFIX/bin:$PATH"
-    export LLVM_DIR="$LLVM_PREFIX/lib/cmake/llvm"
-    export CMAKE_PREFIX_PATH="$LLVM_PREFIX${CMAKE_PREFIX_PATH:+:$CMAKE_PREFIX_PATH}"
-
-    "$LLVM_PREFIX/bin/llvm-config" --version
 fi
 
 if brew --prefix bison >/dev/null 2>&1; then
