@@ -37,9 +37,14 @@ def targets(arch, names=None):
         source = 'd3d9.dll' if name == 'd3d9-wined3d.dll' else name
         if source not in modules:
             if dest.suffix.lower() in {'.exe', '.tlb'} or name.startswith('.'):
-                continue  # versioned test programs and type libraries
+                continue
             raise ValueError(f'No source owner for {dest.relative_to(ROOT)}')
         directory, category, module = modules[source]
+
+        if arch == 'aarch64' and name == 'conhost.exe' and dest.is_file():
+            print(f'Preserving existing {dest.name}', flush=True)
+            continue
+
         result.append((f'{category}/{directory}/{arch}-windows/{module}', dest.name, directory))
     if not result:
         raise ValueError(f'No Wine targets selected for {arch}')
