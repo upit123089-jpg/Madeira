@@ -1,3 +1,4 @@
+
 #!/usr/bin/env python3
 """Select the versioned Wine PE farm from the pinned source, preserving owners."""
 from pathlib import Path
@@ -41,7 +42,7 @@ def targets(arch, names=None):
             raise ValueError(f'No source owner for {dest.relative_to(ROOT)}')
         directory, category, module = modules[source]
 
-        if arch == 'aarch64' and name == 'conhost.exe' and dest.is_file():
+        if arch == 'aarch64' and name in {'conhost.exe', 'rpcss.exe'} and dest.is_file():
             print(f'Preserving existing {dest.name}', flush=True)
             continue
 
