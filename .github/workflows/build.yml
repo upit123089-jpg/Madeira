@@ -217,7 +217,7 @@ jobs:
   runtime:
     needs: [plan, llvm]
     if: needs.plan.outputs.reuse != 'true'
-    runs-on: ${{ matrix.component == 'kosmickrisp' && 'macos-26' || 'macos-26-intel' }}
+    runs-on: macos-26-intel
     timeout-minutes: 360
     strategy:
       fail-fast: false
