@@ -36,8 +36,11 @@ def sdk_key():
 
 
 def input_key(name, sdk):
-    if name == 'vulkan-pe':
+    if name == 'kosmickrisp':
+        sdk = os.environ.get('MADEIRA_KOSMICKRISP_SDK', sdk)
+    elif name == 'vulkan-pe':
         sdk = os.environ.get('MADEIRA_VULKAN_BUILD_KEY', sdk)
+
     spec = CONTRACT[name]
     paths = git('ls-files', '--cached', '--others', '--exclude-standard').splitlines()
     inputs = {p: digest((ROOT / p).read_bytes()) for p in paths
@@ -128,7 +131,7 @@ def check_binary(path, data):
                     raise ValueError(f'unbundled dylib dependency {dependency}: {path}')
             if cmd == 0x32 and length >= 24:
                 ios = struct.unpack_from('<I', data, offset + 8)[0] == 2
-            elif cmd == 0x25:  # LC_VERSION_MIN_IPHONEOS, used by older recipes
+            elif cmd == 0x25:
                 ios = True
             offset += length
         if not ios:
