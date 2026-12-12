@@ -17,17 +17,69 @@ command -v python3 >/dev/null || die "python3 is required."
 log "Installing build dependencies"
 
 if [[ "${GITHUB_ACTIONS:-}" == true ]]; then
+
+  export HOMEBREW_NO_AUTO_UPDATE=1
+  export HOMEBREW_NO_INSTALL_UPGRADE=1
+  export HOMEBREW_NO_INSTALL_CLEANUP=1
+
   dependencies=(cmake ninja meson pkg-config autoconf automake libtool bison flex sevenzip)
 
   for dependency in "${dependencies[@]}"; do
+
     if brew list --versions "$dependency" >/dev/null 2>&1; then
       echo "Using installed dependency: $dependency"
+
+    elif [[ "$dependency" != "libtool" &&
+            "$dependency" != "bison" &&
+            "$dependency" != "flex" &&
+            "$dependency" != "sevenzip" ]] &&
+         command -v "$dependency" >/dev/null 2>&1; then
+
+      echo "Using existing tool: $dependency"
+      continue
+
     else
-      brew install "$dependency"
+
+      echo "Installing dependency: $dependency"
+
+      if ! brew install "$dependency"; then
+
+        if [[ "$dependency" == "meson" ]] &&
+           brew list --versions python@3.15 >/dev/null 2>&1; then
+
+          log "Repairing Homebrew Python 3.15 link conflict"
+
+          brew link --overwrite python@3.15
+
+          if ! brew list --versions meson >/dev/null 2>&1; then
+            brew install meson
+          fi
+
+        else
+          die "Failed to install $dependency"
+        fi
+
+      fi
+
     fi
+
+    export PATH="$(brew --prefix "$dependency")/bin:$PATH"
+
   done
 
-  export PATH="$(brew --prefix bison)/bin:$PATH"
+  export PATH="$(brew --prefix bison)/bin:$(brew --prefix flex)/bin:$PATH"
+
+  log "Verifying build dependencies"
+
+  cmake --version
+  ninja --version
+  meson --version
+  python3 --version
+  pkg-config --version
+  autoconf --version
+  automake --version
+  bison --version
+  flex --version
 
   log "Using Xcode LLVM tools instead of building Homebrew LLVM"
 
@@ -36,8 +88,10 @@ if [[ "${GITHUB_ACTIONS:-}" == true ]]; then
   xcrun --sdk iphoneos --show-sdk-path
 
 else
+
   brew install cmake ninja meson pkg-config autoconf automake libtool bison flex sevenzip llvm
   export PATH="$(brew --prefix bison)/bin:$(brew --prefix llvm)/bin:$PATH"
+
 fi
 
 log "Checking out submodules"
