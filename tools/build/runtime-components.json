@@ -38,6 +38,7 @@
       "madeira-d3d12/src/**",
       "madeira-d3d12/tests/windows/**",
       "tools/build/build-wine.sh",
+      "patches/wine-crt-diagnostics.patch",
       "tools/build/setup-llvm-mingw.sh",
       "tools/build/build-shader-headers.sh",
       "tools/build/build-llvm-ios.sh",
