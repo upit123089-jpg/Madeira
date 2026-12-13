@@ -8,9 +8,20 @@ export PATH="$MINGW:$PATH"
 
 [[ -x "$WINE/configure" ]] || { echo "ERROR: wine submodule is missing" >&2; exit 1; }
 
-# Native macOS build tree. Madeira's iOS unix-side libraries consume config.h,
-# generated headers, and host build outputs from here. aarch64 is the native
-# PE architecture used by the tracked Wine/DXMT side.
+# Madeira CRT diagnostics.
+PATCH="$ROOT/patches/wine-crt-diagnostics.patch"
+
+if git -C "$WINE" apply --reverse --check "$PATCH" 2>/dev/null; then
+  echo "Wine CRT diagnostics already applied"
+elif git -C "$WINE" apply --check "$PATCH"; then
+  git -C "$WINE" apply "$PATCH"
+  echo "Wine CRT diagnostics applied"
+else
+  echo "ERROR: Wine CRT diagnostics patch cannot be applied" >&2
+  exit 1
+fi
+
+# Native macOS build tree.
 if [[ ! -f "$WINE/build-macos/Makefile" ]]; then
   echo "Configuring Wine (macOS/aarch64)..."
   mkdir -p "$WINE/build-macos"
@@ -21,14 +32,9 @@ if [[ ! -f "$WINE/build-macos/Makefile" ]]; then
   )
 fi
 
-# The iOS static libraries only consume config.h, the build tools and the
-# widl-generated headers, so build just those instead of every PE module.
 make -C "$WINE/build-macos" -j"$JOBS" tools/all tools/widl/all tools/winebuild/all include/all
 
-# Madeira's ntdll iOS build currently includes generated dwrite headers from a
-# directory named build-arm64ec. Configure that tree reproducibly and build only
-# the generated headers required by the iOS static libraries. The shared
-# windows-runtime stage rebuilds the PE half before packaging.
+# ARM64EC generated headers.
 if [[ ! -f "$WINE/build-arm64ec/Makefile" ]]; then
   echo "Configuring Wine (ARM64EC headers)..."
   mkdir -p "$WINE/build-arm64ec"
