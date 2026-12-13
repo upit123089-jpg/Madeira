@@ -1,0 +1,13 @@
+diff --git a/dlls/msvcrt/msvcrt.h b/dlls/msvcrt/msvcrt.h
+--- a/dlls/msvcrt/msvcrt.h
++++ b/dlls/msvcrt/msvcrt.h
+@@ -368,3 +368,8 @@
++#include "wine/debug.h"
++
+ #define MSVCRT_INVALID_PMT(x,err)   (*_errno() = (err), _invalid_parameter(NULL, NULL, NULL, 0, 0))
+-#define MSVCRT_CHECK_PMT_ERR(x,err) ((x) || (MSVCRT_INVALID_PMT( 0, (err) ), FALSE))
++#define MSVCRT_CHECK_PMT_ERR(x,err) ((x) || \
++    (wine_dbg_printf("MADEIRA_CRT_INVALID: %s:%d function=%s condition=%s\n", \
++                     __FILE__, __LINE__, __func__, #x), \
++     MSVCRT_INVALID_PMT( 0, (err) ), FALSE))
+ #define MSVCRT_CHECK_PMT(x)         MSVCRT_CHECK_PMT_ERR((x), EINVAL)
